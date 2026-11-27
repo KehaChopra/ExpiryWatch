@@ -4,29 +4,317 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>ExpiryWatch</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --background: #f6f1e8;
+      --surface: #fffefa;
+      --soft: #f4ece0;
+      --line: #ded2c1;
+      --ink: #372a20;
+      --muted: #68584b;
+      --brown: #634b38;
+      --brown-hover: #4f3828;
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      color: var(--ink);
+      background: var(--background);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-size: 1rem;
+      line-height: 1.5;
+    }
+
+    .container {
+      width: min(70rem, calc(100% - 3rem));
+      margin-inline: auto;
+    }
+
+    .masthead {
+      background: var(--surface);
+      border-bottom: 1px solid var(--line);
+    }
+
+    .masthead-inner {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.875rem 1.5rem;
+      padding-block: 1.75rem;
+    }
+
+    h1, h2 {
+      margin: 0;
+      font-family: Georgia, "Times New Roman", serif;
+      font-weight: 600;
+      line-height: 1.12;
+    }
+
+    h1 {
+      font-size: clamp(2.25rem, 5vw, 3.25rem);
+      letter-spacing: -0.045em;
+    }
+
+    h2 {
+      font-size: clamp(1.55rem, 3vw, 1.9rem);
+      letter-spacing: -0.025em;
+    }
+
+    .masthead-inner > button {
+      order: 1;
+      margin-left: auto;
+    }
+
+    [role="status"] {
+      color: var(--muted);
+      margin: 0;
+      font-size: 0.875rem;
+    }
+
+    [role="status"]:empty {
+      display: none;
+    }
+
+    .dashboard {
+      display: grid;
+      gap: 1.5rem;
+      align-items: start;
+      padding-block: 2rem 3rem;
+    }
+
+    .dashboard:has(#document-upload:not([hidden])) {
+      grid-template-columns: minmax(16rem, 21rem) minmax(0, 1fr);
+    }
+
+    .panel {
+      min-width: 0;
+      padding: 1.5rem;
+      border: 1px solid var(--line);
+      border-radius: 1rem;
+      background: var(--surface);
+    }
+
+    .panel h2 {
+      margin-bottom: 1.25rem;
+    }
+
+    form {
+      display: grid;
+      gap: 1rem;
+    }
+
+    label {
+      display: grid;
+      gap: 0.35rem;
+      font-size: 0.875rem;
+      font-weight: 600;
+    }
+
+    input, button, input::file-selector-button {
+      font: inherit;
+      color: inherit;
+    }
+
+    input {
+      width: 100%;
+      min-width: 0;
+      min-height: 2.75rem;
+      padding: 0.5rem 0.75rem;
+      border: 1px solid var(--line);
+      border-radius: 0.5rem;
+      background: #fff;
+      font-size: 0.9375rem;
+      font-weight: 400;
+    }
+
+    input[type="file"] {
+      padding: 0.3rem;
+      color: var(--muted);
+      font-size: 0.8125rem;
+    }
+
+    input::file-selector-button {
+      margin-right: 0.5rem;
+      padding: 0.4rem 0.625rem;
+      border: 0;
+      border-radius: 0.25rem;
+      background: var(--soft);
+      color: var(--ink);
+      cursor: pointer;
+    }
+
+    .field-help {
+      margin: -0.65rem 0 0;
+      color: var(--muted);
+      font-size: 0.8125rem;
+    }
+
+    button {
+      min-height: 2.5rem;
+      padding: 0.5rem 0.875rem;
+      border: 1px solid var(--line);
+      border-radius: 0.5rem;
+      background: var(--soft);
+      font-size: 0.875rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    button:hover:not(:disabled) {
+      background: var(--line);
+    }
+
+    .primary-button, .masthead-inner > button {
+      min-height: 2.75rem;
+      border-color: var(--brown);
+      background: var(--brown);
+      color: #fffefa;
+    }
+
+    .primary-button:hover:not(:disabled), .masthead-inner > button:hover:not(:disabled) {
+      background: var(--brown-hover);
+    }
+
+    button:disabled {
+      cursor: wait;
+      opacity: 0.65;
+    }
+
+    button:focus-visible, input:focus-visible {
+      outline: 2px solid var(--brown);
+      outline-offset: 2px;
+    }
+
+    #upload-status {
+      margin-top: 0.875rem;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+    }
+
+    th, td {
+      padding: 0.8rem 0.75rem;
+    }
+
+    th {
+      background: var(--soft);
+      color: var(--muted);
+      font-size: 0.8125rem;
+      font-weight: 650;
+    }
+
+    td {
+      border-bottom: 1px solid var(--line);
+      font-size: 0.9375rem;
+    }
+
+    tr:last-child td {
+      border-bottom: 0;
+    }
+
+    td:first-child {
+      overflow-wrap: anywhere;
+    }
+
+    td:nth-child(2), td:last-child {
+      white-space: nowrap;
+    }
+
+    td:nth-child(2) {
+      font-variant-numeric: tabular-nums;
+    }
+
+    @media (max-width: 52rem) {
+      .dashboard:has(#document-upload:not([hidden])) {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+
+    @media (max-width: 33rem) {
+      .container {
+        width: calc(100% - 1.5rem);
+      }
+
+      .masthead-inner, .dashboard {
+        padding-block: 1.25rem;
+      }
+
+      .masthead-inner > [role="status"] {
+        order: 2;
+        flex-basis: 100%;
+      }
+
+      .panel {
+        padding: 1rem;
+      }
+
+      th, td {
+        padding: 0.65rem 0.35rem;
+      }
+
+      td, td button {
+        font-size: 0.8125rem;
+      }
+
+      td button {
+        padding-inline: 0.4rem;
+      }
+    }
+  </style>
   <script src="dashboard.js" defer></script>
 </head>
 <body>
-  <h1>ExpiryWatch</h1>
-  <section id="document-upload" hidden>
-    <h2>Upload a document</h2>
-    <form id="upload-form">
-      <p><label>Title <input name="title" maxlength="254" required></label></p>
-      <p><label>Document type <input name="documentType" value="Certificate" maxlength="254" required></label></p>
-      <p><label>Owner email <input name="ownerEmail" type="email" maxlength="254" required></label></p>
-      <p><label>Expiry date <input name="expiryDate" type="date" required></label></p>
-      <p><label>PDF file <input name="file" type="file" accept=".pdf,application/pdf" required></label></p>
-      <p>Maximum file size is 5 MiB.</p>
-      <button type="submit">Upload PDF</button>
-    </form>
-    <p id="upload-status" role="status"></p>
-  </section>
-  <h2>Upcoming expiries</h2>
-  <table>
-    <thead>
-      <tr><th>Document</th><th>Expiry date</th><th>File</th></tr>
-    </thead>
-    <tbody></tbody>
-  </table>
+  <header class="masthead">
+    <div class="container masthead-inner">
+      <h1>ExpiryWatch</h1>
+    </div>
+  </header>
+  <main class="container dashboard">
+    <section class="panel" id="document-upload" aria-labelledby="upload-heading" hidden>
+      <h2 id="upload-heading">Upload a PDF</h2>
+      <form id="upload-form">
+        <label>Title
+          <input name="title" maxlength="254" required>
+        </label>
+        <label>Document type
+          <input name="documentType" value="Certificate" maxlength="254" required>
+        </label>
+        <label>Owner email
+          <input name="ownerEmail" type="email" maxlength="254" required>
+        </label>
+        <label>Expiry date
+          <input name="expiryDate" type="date" required>
+        </label>
+        <label>PDF file
+          <input name="file" type="file" accept=".pdf,application/pdf" aria-describedby="file-limit" required>
+        </label>
+        <p class="field-help" id="file-limit">Maximum file size is 5 MiB.</p>
+        <button class="primary-button" type="submit">Upload PDF</button>
+      </form>
+      <p id="upload-status" role="status"></p>
+    </section>
+    <section class="panel documents" aria-labelledby="documents-heading">
+      <h2 id="documents-heading">Upcoming expiries</h2>
+      <table>
+        <thead>
+          <tr><th scope="col">Document</th><th scope="col">Expiry date</th><th scope="col">File</th></tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </section>
+  </main>
 </body>
 </html>
