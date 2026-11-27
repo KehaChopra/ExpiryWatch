@@ -13,6 +13,11 @@ const title = document.querySelector("h1");
 const rows = document.querySelector("table tbody");
 const signInButton = document.createElement("button");
 const status = document.createElement("p");
+const uploadSection = document.querySelector("#document-upload");
+const uploadForm = document.querySelector("#upload-form");
+const uploadStatus = document.querySelector("#upload-status");
+const documentsUrl = config.apiUrl.replace(/\/+$/, "") + "/documents";
+const maxPdfBytes = 5 * 1024 * 1024;
 
 signInButton.type = "button";
 signInButton.textContent = "Sign in";
@@ -50,16 +55,26 @@ async function startSignIn() {
   window.location.assign(authorizeUrl);
 }
 
-async function loadDocuments(accessToken) {
-  const apiUrl = config.apiUrl.replace(/\/+$/, "") + "/documents";
-  const response = await fetch(apiUrl, {
+async function requestDocuments(accessToken, path = "", method = "GET", data) {
+  const request = {
+    method,
     headers: { Authorization: `Bearer ${accessToken}` },
-  });
-  if (!response.ok) {
-    throw new Error(`Document API returned HTTP ${response.status}.`);
+  };
+  if (data !== undefined) {
+    request.headers["Content-Type"] = "application/json";
+    request.body = JSON.stringify(data);
   }
+  const response = await fetch(documentsUrl + path, request);
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({}));
+    const details = error.message ? " " + error.message : "";
+    throw new Error(`Document API returned HTTP ${response.status}.${details}`);
+  }
+  return response.json();
+}
 
-  const documents = await response.json();
+function displayDocuments(documents) {
+  rows.replaceChildren();
   for (const document of documents) {
     const row = rows.insertRow();
     row.insertCell().textContent = document.title;
@@ -67,6 +82,65 @@ async function loadDocuments(accessToken) {
   }
   status.textContent = documents.length ? "" : "No documents found.";
   signInButton.hidden = true;
+}
+
+async function attachUploadForm(accessToken) {
+  let documents = await requestDocuments(accessToken);
+  displayDocuments(documents);
+  uploadSection.hidden = false;
+
+  const uploadButton = uploadForm.querySelector("button");
+  let pendingCompletion;
+
+  uploadForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const fields = new FormData(uploadForm);
+    const file = fields.get("file");
+    if (!file?.name.toLowerCase().endsWith(".pdf") || file.size < 5 || file.size > maxPdfBytes) {
+      uploadStatus.textContent = "Choose a PDF file up to 5 MiB.";
+      return;
+    }
+    const metadata = {
+      title: fields.get("title").trim(),
+      documentType: fields.get("documentType").trim(),
+      ownerEmail: fields.get("ownerEmail").trim(),
+      expiryDate: fields.get("expiryDate"),
+    };
+    const selection = JSON.stringify([metadata, file.name, file.size, file.lastModified]);
+
+    uploadButton.disabled = true;
+    uploadStatus.textContent = "Uploading PDF…";
+    try {
+      if (pendingCompletion?.selection !== selection) {
+        const { documentId, upload } = await requestDocuments(accessToken, "", "POST", metadata);
+        const s3Form = new FormData();
+        for (const [name, value] of Object.entries(upload.fields)) {
+          s3Form.append(name, value);
+        }
+        s3Form.append("file", file);
+        const s3Response = await fetch(upload.url, { method: "POST", body: s3Form });
+        if (!s3Response.ok) {
+          throw new Error(`S3 upload returned HTTP ${s3Response.status}.`);
+        }
+        pendingCompletion = { selection, documentId };
+      }
+
+      const { documentId } = pendingCompletion;
+      await requestDocuments(accessToken, `/${encodeURIComponent(documentId)}/complete`, "POST");
+      pendingCompletion = undefined;
+      documents = [...documents, { documentId, ...metadata }]
+        .sort((left, right) => left.expiryDate.localeCompare(right.expiryDate));
+      displayDocuments(documents);
+      uploadForm.reset();
+      uploadStatus.textContent = "PDF uploaded and added to the dashboard.";
+    } catch (error) {
+      uploadStatus.textContent = error.message === "Failed to fetch"
+        ? "The browser could not reach AWS. Check API Gateway and S3 CORS settings."
+        : error.message;
+    } finally {
+      uploadButton.disabled = false;
+    }
+  });
 }
 
 async function finishSignIn(parameters) {
@@ -94,7 +168,7 @@ async function finishSignIn(parameters) {
   if (!tokens.access_token) {
     throw new Error("Cognito did not return an access token.");
   }
-  await loadDocuments(tokens.access_token);
+  await attachUploadForm(tokens.access_token);
 }
 
 function showError(error) {

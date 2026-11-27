@@ -2,11 +2,25 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>ExpiryWatch</title>
   <script src="dashboard.js" defer></script>
 </head>
 <body>
   <h1>ExpiryWatch</h1>
+  <section id="document-upload" hidden>
+    <h2>Upload a document</h2>
+    <form id="upload-form">
+      <p><label>Title <input name="title" maxlength="254" required></label></p>
+      <p><label>Document type <input name="documentType" value="Certificate" maxlength="254" required></label></p>
+      <p><label>Owner email <input name="ownerEmail" type="email" maxlength="254" required></label></p>
+      <p><label>Expiry date <input name="expiryDate" type="date" required></label></p>
+      <p><label>PDF file <input name="file" type="file" accept=".pdf,application/pdf" required></label></p>
+      <p>Maximum file size is 5 MiB.</p>
+      <button type="submit">Upload PDF</button>
+    </form>
+    <p id="upload-status" role="status"></p>
+  </section>
   <h2>Upcoming expiries</h2>
   <table>
     <thead>
