@@ -146,6 +146,27 @@ def complete_upload(document_id, user_id):
     return response(200, {"documentId": document_id, "status": "ACTIVE"})
 
 
+def download_document(document_id):
+    item = documents.get_item(
+        Key={"documentId": document_id}, ConsistentRead=True
+    ).get("Item", {})
+    if item.get("status") != "ACTIVE" or not item.get("s3Key"):
+        raise ApiError(404, "No downloadable PDF was found for this document.")
+
+    filename = re.sub(r"[^A-Za-z0-9_-]+", "-", item["title"]).strip("-")[:80] or "document"
+    params = {
+        "Bucket": os.environ["DOCUMENTS_BUCKET"],
+        "Key": item["s3Key"],
+        "ResponseContentDisposition": f'attachment; filename="{filename}.pdf"',
+        "ResponseContentType": "application/pdf",
+        "ResponseCacheControl": "private, no-store",
+    }
+    if item.get("s3VersionId"):
+        params["VersionId"] = item["s3VersionId"]
+    url = s3.generate_presigned_url("get_object", Params=params, ExpiresIn=120)
+    return response(200, {"downloadUrl": url})
+
+
 def lambda_handler(event, context):
     # Keep the existing empty-event test in the Lambda console.
     if event == {}:
@@ -158,12 +179,18 @@ def lambda_handler(event, context):
             raise ApiError(401, "Sign in to ExpiryWatch first.")
         if route == "GET /documents":
             return response(200, list_documents())
-        if route not in {"POST /documents", "POST /documents/{id}/complete"}:
+        if route not in {
+            "GET /documents/{id}/download", "POST /documents", "POST /documents/{id}/complete"
+        }:
             raise ApiError(404, "Route not found.")
 
         groups = claims.get("cognito:groups", [])
         if isinstance(groups, str):
             groups = [group.strip(" \"'") for group in groups.strip("[]").split(",")]
+        if route == "GET /documents/{id}/download":
+            if not {"viewer", "manager", "admin"}.intersection(groups):
+                raise ApiError(403, "Your role does not allow PDF downloads.")
+            return download_document(event["pathParameters"]["id"])
         if not {"manager", "admin"}.intersection(groups):
             raise ApiError(403, "Only managers and admins can upload documents.")
         if route == "POST /documents":

@@ -73,12 +73,40 @@ async function requestDocuments(accessToken, path = "", method = "GET", data) {
   return response.json();
 }
 
-function displayDocuments(documents) {
+async function downloadPdf(accessToken, documentId, button) {
+  button.disabled = true;
+  status.textContent = "Preparing download…";
+  try {
+    const { downloadUrl } = await requestDocuments(
+      accessToken, `/${encodeURIComponent(documentId)}/download`
+    );
+    const link = document.createElement("a");
+    link.href = downloadUrl;
+    link.rel = "noreferrer";
+    link.click();
+    status.textContent = "Download requested. Check your browser downloads.";
+  } catch (error) {
+    status.textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+}
+
+function displayDocuments(documents, accessToken) {
   rows.replaceChildren();
-  for (const document of documents) {
+  for (const item of documents) {
     const row = rows.insertRow();
-    row.insertCell().textContent = document.title;
-    row.insertCell().textContent = document.expiryDate;
+    row.insertCell().textContent = item.title;
+    row.insertCell().textContent = item.expiryDate;
+    const fileCell = row.insertCell();
+    if (item.documentId) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = "Download PDF";
+      button.setAttribute("aria-label", `Download ${item.title} PDF`);
+      button.addEventListener("click", () => downloadPdf(accessToken, item.documentId, button));
+      fileCell.append(button);
+    }
   }
   status.textContent = documents.length ? "" : "No documents found.";
   signInButton.hidden = true;
@@ -86,7 +114,7 @@ function displayDocuments(documents) {
 
 async function attachUploadForm(accessToken) {
   let documents = await requestDocuments(accessToken);
-  displayDocuments(documents);
+  displayDocuments(documents, accessToken);
   uploadSection.hidden = false;
 
   const uploadButton = uploadForm.querySelector("button");
@@ -130,7 +158,7 @@ async function attachUploadForm(accessToken) {
       pendingCompletion = undefined;
       documents = [...documents, { documentId, ...metadata }]
         .sort((left, right) => left.expiryDate.localeCompare(right.expiryDate));
-      displayDocuments(documents);
+      displayDocuments(documents, accessToken);
       uploadForm.reset();
       uploadStatus.textContent = "PDF uploaded and added to the dashboard.";
     } catch (error) {
