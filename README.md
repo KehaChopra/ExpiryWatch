@@ -48,8 +48,15 @@ Open [http://localhost:8000/](http://localhost:8000/) and click **Sign in**. The
 | `index.html` | Dashboard markup and styles |
 | `dashboard.js` | Cognito sign-in, document listing, upload, and download |
 | `documents_api.py` | Python source for the `ExpiryWatchApi` Lambda |
+| `reminder_lambda.py` | Python source for the scheduled `ExpiryWatchReminder` Lambda |
 
-The reminder Lambda is deployed separately in AWS. Its source is currently outside this repository, so rebuilding the reminder job requires that separate source file.
+## AWS deployment notes
+
+- Deploy each Python file to its corresponding AWS Lambda. In the console editor, paste the source into that function's `lambda_function.py` and use `lambda_function.lambda_handler` as its handler.
+- Set `DOCUMENTS_BUCKET` on `ExpiryWatchApi`. The documents table defaults to `ExpiryWatchDocuments`.
+- Set `DOCUMENTS_TABLE`, `ALERTS_TABLE`, and a verified `SENDER_EMAIL` on `ExpiryWatchReminder`. Use the exact alerts table name from your deployment, including any punctuation. The defaults are `APP_TIME_ZONE=Asia/Kolkata` and `THRESHOLDS=30,15,7`.
+- Use DynamoDB String partition keys `documentId` and `alertId`. Enable S3 bucket versioning and keep public access blocked.
+- Attach the Cognito JWT authorizer to the HTTP API routes. Configure EventBridge Scheduler to invoke the reminder Lambda at `cron(0 9 * * ? *)` in `Asia/Kolkata`.
 
 ## API routes
 
